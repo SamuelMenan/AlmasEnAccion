@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import api, { getMe, updateMe, UpdateProfileRequest, UserProfile, myEnrollments } from '@/lib/api';
+import api, { getMe, updateMe, UpdateProfileRequest, UserProfile, myEnrollments, getAvatarBlob } from '@/lib/api';
 import { Input, Button } from '@/components/common';
 import { useNotifications } from '@/store/notifications';
 import { updateRole } from '@/lib/api';
@@ -32,20 +32,18 @@ export default function Profile() {
         // Usamos avatarBlobUrl para imágenes persistidas; 'avatar' solo para preview local.
         setAvatar(null);
         if (me.avatarUrl) {
-          try {
-            const res = await api.get(`/profile/avatar/${me.avatarUrl}`, { responseType: 'blob' });
-            const blob = res.data as Blob;
-            if (blob && blob.size && blob.size > MAX_AVATAR_BYTES) setAvatarBlobUrl(null);
-            else {
-              const url = URL.createObjectURL(blob);
-              setAvatarBlobUrl(url);
-            }
-          } catch {
+          const blob = await getAvatarBlob(me.avatarUrl);
+          if (blob && (!blob.size || blob.size <= MAX_AVATAR_BYTES)) {
+            const url = URL.createObjectURL(blob);
+            setAvatarBlobUrl(url);
+          } else {
             setAvatarBlobUrl(null);
           }
         } else {
           setAvatarBlobUrl(null);
         }
+        const prev = localStorage.getItem('aea_avatar_preview');
+        if (prev) setAvatar(prev);
       } finally { setLoading(false); }
     };
     load();
@@ -73,7 +71,11 @@ export default function Profile() {
     if (file) {
       setAvatarFile(file);
       const reader = new FileReader();
-      reader.onload = ev => setAvatar(ev.target?.result as string);
+      reader.onload = ev => {
+        const data = ev.target?.result as string;
+        setAvatar(data);
+        try { localStorage.setItem('aea_avatar_preview', data); } catch {}
+      };
       reader.readAsDataURL(file);
       if (avatarBlobUrl) {
         URL.revokeObjectURL(avatarBlobUrl);
@@ -93,15 +95,20 @@ export default function Profile() {
       setSaved(true);
       // Actualizar visual del avatar persistido
       if (updated.avatarUrl) {
-        try {
-          const res = await api.get(`/profile/avatar/${updated.avatarUrl}`, { responseType: 'blob' });
-          const url = URL.createObjectURL(res.data as Blob);
+        const blob = await getAvatarBlob(updated.avatarUrl);
+        if (blob) {
+          if (avatarBlobUrl) URL.revokeObjectURL(avatarBlobUrl);
+          const url = URL.createObjectURL(blob);
           setAvatarBlobUrl(url);
           setAvatar(null);
-        } catch {
+          try { localStorage.removeItem('aea_avatar_preview'); } catch {}
+        } else {
+          // Mantener la vista previa local si la descarga autenticada falla
+          // No tocar 'avatar' para que se muestre la imagen seleccionada
           setAvatarBlobUrl(null);
         }
       } else {
+        // Si el backend no proporciona avatarUrl, mantener la vista previa local si existe
         setAvatarBlobUrl(null);
       }
       // Persistir cambio de rol seleccionado

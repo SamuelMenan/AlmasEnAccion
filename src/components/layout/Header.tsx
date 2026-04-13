@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import api from '@/lib/api';
+import api, { getAvatarBlob } from '@/lib/api';
 import { NotificationBell } from '@/components/common';
 
 
@@ -19,6 +19,7 @@ export const Header: React.FC = () => {
   const [avatarIsValid, setAvatarIsValid] = useState(true);
   const [avatarAspectValid, setAvatarAspectValid] = useState(true);
   const [avatarBlobUrl, setAvatarBlobUrl] = useState<string>('');
+  const [avatarPreview, setAvatarPreview] = useState<string>('');
 
   useEffect(() => {
     console.log('[Header] auth change', {
@@ -38,13 +39,12 @@ export const Header: React.FC = () => {
         return;
       }
       try {
-        const res = await api.get(`/profile/avatar/${auth.user.avatarUrl}`, { responseType: 'blob' });
-        const blob = res.data as Blob;
+        const blob = await getAvatarBlob(auth.user.avatarUrl);
         if (blob && blob.size && blob.size > MAX_AVATAR_BYTES) {
           if (!cancelled) { setAvatarIsValid(false); setAvatarBlobUrl(''); }
           return;
         }
-        const url = URL.createObjectURL(blob);
+        const url = blob ? URL.createObjectURL(blob) : '';
         currentUrl = url;
         if (!cancelled) { setAvatarIsValid(true); setAvatarBlobUrl(url); }
       } catch {
@@ -54,6 +54,16 @@ export const Header: React.FC = () => {
     run();
     return () => { cancelled = true; if (currentUrl) URL.revokeObjectURL(currentUrl); };
   }, [hasAvatar, auth.user?.avatarUrl]);
+
+  useEffect(() => {
+    const v = localStorage.getItem('aea_avatar_preview') || '';
+    setAvatarPreview(v);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'aea_avatar_preview') setAvatarPreview(e.newValue || '');
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const navigation: { name: string; href: string }[] = [];
 
@@ -114,7 +124,7 @@ export const Header: React.FC = () => {
                   className={`group flex items-center gap-2 mr-4 pl-2 pr-3 h-10 rounded-md ring-1 ring-primary-200 bg-[#007bff] text-white cursor-pointer transition-all focus:ring-primary-300 hover:ring-primary-300`}
                   style={{ zIndex: 1 }}
                 >
-                  {hasAvatar && avatarIsValid && avatarBlobUrl ? (
+                  {avatarBlobUrl ? (
                     <div className="w-6 h-6 md:w-8 md:h-8 rounded-full overflow-hidden bg-white/20 flex-shrink-0">
                       <img
                         src={avatarBlobUrl}
@@ -127,6 +137,18 @@ export const Header: React.FC = () => {
                           const ratio = img.naturalWidth / img.naturalHeight;
                           setAvatarAspectValid(Math.abs(ratio - 1) < 0.15);
                         }}
+                        onError={() => setAvatarIsValid(false)}
+                        style={{ transition: 'transform 0.2s ease' }}
+                      />
+                    </div>
+                  ) : avatarPreview ? (
+                    <div className="w-6 h-6 md:w-8 md:h-8 rounded-full overflow-hidden bg-white/20 flex-shrink-0">
+                      <img
+                        src={avatarPreview}
+                        alt={`Foto de perfil de ${displayName || 'usuario'}`}
+                        className="w-full h-full object-cover"
+                        decoding="async"
+                        loading="eager"
                         onError={() => setAvatarIsValid(false)}
                         style={{ transition: 'transform 0.2s ease' }}
                       />

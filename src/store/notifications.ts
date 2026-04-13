@@ -10,6 +10,7 @@ type Store = {
   markRead: (id: string) => Promise<void>
   connect: () => void
   markAllRead: () => Promise<void>
+  add: (n: { title: string; message: string; href?: string; priority?: boolean }) => void
 }
 
 export const useNotifications = create<Store>((set) => ({
@@ -31,6 +32,11 @@ export const useNotifications = create<Store>((set) => ({
     const unreadIds = state.items.filter(i => !i.read).map(i => i.id)
     await Promise.all(unreadIds.map(id => api.post(`/notifications/${id}/read`)))
     set((s) => ({ items: s.items.map(i => ({ ...i, read: true })), unread: 0 }))
+  },
+  add: (n) => {
+    const id = Math.random().toString(36).slice(2);
+    const item: NotificationItem = { id, title: n.title, message: n.message, link: n.href, createdAt: new Date().toISOString(), read: false, priority: n.priority };
+    set((s) => ({ items: [item, ...s.items], unread: s.unread + 1 }))
   },
   connect: () => {
     // Fallback a polling autenticado para evitar problemas de Authorization con SSE

@@ -166,6 +166,37 @@ export async function getAvailability(activityId: string): Promise<{ capacity: n
   return res.data;
 }
 
+export async function getAvatarBlob(key: string): Promise<Blob | null> {
+  if (!key) return null;
+  const cacheKey = `avatar:${key}`;
+  // simple memoization to avoid multiple parallel requests
+  const existing = (getAvatarBlob as any)._cache?.get(cacheKey) as Promise<Blob | null> | undefined;
+  if (existing) return existing;
+  (getAvatarBlob as any)._cache = (getAvatarBlob as any)._cache || new Map<string, Promise<Blob | null>>();
+  const p = (async () => {
+  try {
+    if (/^https?:\/\//i.test(key) || key.startsWith('//')) {
+      const r = await fetch(key);
+      if (!r.ok) return null;
+      return await r.blob();
+    }
+    if (/^[a-f0-9]{24}$/i.test(key)) {
+      const r = await api.get(`/profile/avatar`, { params: { id: key }, responseType: 'blob', headers: { Accept: 'image/*' }, withCredentials: true });
+      return r.data as Blob;
+    }
+    const r = await api.get(`/profile/avatar/${key}`, { responseType: 'blob', headers: { Accept: 'image/*' }, withCredentials: true });
+    return r.data as Blob;
+  } catch {
+    return null;
+  }
+  })();
+  (getAvatarBlob as any)._cache.set(cacheKey, p);
+  const result = await p;
+  // if failed, clear cache to allow future retries
+  if (result === null) (getAvatarBlob as any)._cache.delete(cacheKey);
+  return result;
+}
+
 export async function isEnrolled(activityId: string): Promise<boolean> {
   try {
     const mine = await myEnrollments();

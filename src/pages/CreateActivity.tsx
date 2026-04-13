@@ -176,7 +176,7 @@ export default function CreateActivity() {
           <p className="text-lg font-semibold">Actividad creada</p>
           <div className="flex justify-center gap-3">
             <Button variant="primary" onClick={() => navigate('/activities')}>Ver actividades</Button>
-            <Button variant="outline" onClick={() => { setForm({ name: '', description: '', date: '', location: '', capacity: '' }); setStep(1); }}>Crear otra</Button>
+            <Button variant="outline" onClick={() => { setForm({ name: '', description: '', date: '', location: '', city: '', department: '', capacity: '' }); setStep(1); }}>Crear otra</Button>
             <Button variant="secondary" onClick={() => navigate('/')}>Volver al inicio</Button>
           </div>
         </div>

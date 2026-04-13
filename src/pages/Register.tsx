@@ -46,7 +46,10 @@ export default function Register() {
     setError(null);
     setLoading(true);
     try {
-      await auth.register(form);
+      await auth.register({
+        ...form,
+        role: form.role as 'VOLUNTARIO' | 'COORDINADOR'
+      });
       setSuccess(true);
     } catch (err: unknown) {
       let message = 'Error en registro';

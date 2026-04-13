@@ -1,6 +1,6 @@
 export interface ButtonProps {
   variant?: 'primary' | 'secondary' | 'outline';
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   children: React.ReactNode;
   onClick?: () => void;
   disabled?: boolean;
@@ -28,7 +28,7 @@ export interface ModalProps {
 export interface InputProps {
   name: string;
   label: string;
-  type?: 'text' | 'email' | 'password' | 'textarea' | 'datetime-local' | 'number';
+  type?: 'text' | 'email' | 'password' | 'textarea' | 'datetime-local' | 'number' | 'date';
   required?: boolean;
   placeholder?: string;
   value: string;
